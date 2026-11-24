@@ -207,9 +207,10 @@ export function playCard(prev, playerIdx, cardId, chosenSuit) {
   s.discardPile.push(card);
 
   // 7♥ ends the round at once, and whoever played it wins the round.
+  // Unlike emptying your hand, the winner's own remaining cards still count against them.
   if (isSevenOfHearts(card)) {
     addLog(s, `${p.name} played 7♥ and ends the round!`);
-    return endRound(s, playerIdx);
+    return endRound(s, playerIdx, true);
   }
 
   // Apply the card's effect.
@@ -219,12 +220,18 @@ export function playCard(prev, playerIdx, cardId, chosenSuit) {
     const amount = (s.pending && s.pending.type === 'draw2' ? s.pending.amount : 0) + 2;
     s.pending = { type: 'draw2', amount };
     msg += ` (next draws ${amount})`;
-  } else if (isAceOfSpades(card)) {
+  } else if (isAceOfSpades(card) && !(s.pending && s.pending.type === 'ace')) {
     s.pending = { type: 'ace', amount: 5 };
     msg += ' (next draws 5)';
   } else if (card.rank === 'A' && s.pending && s.pending.type === 'ace') {
-    // Another Ace passes the A♠ penalty on (it does not grow).
-    msg += ' (passes the +5 on)';
+    // Any Ace stacks the A♠ penalty, growing it by 5 each time.
+    const amount = s.pending.amount + 5;
+    s.pending = { type: 'ace', amount };
+    msg += ` (stacks to ${amount})`;
+  } else if (card.rank === '8' && s.pending && s.pending.type === 'skip') {
+    // Playing an 8 in response to a pending skip cancels it outright.
+    s.pending = null;
+    msg += ' (cancels the skip)';
   } else if (card.rank === '8') {
     s.pending = { type: 'skip' };
     msg += ' (next is skipped)';
@@ -272,17 +279,19 @@ export function drawOrAccept(prev, playerIdx) {
 // Round end, scoring and elimination
 // ---------------------------------------------------------------------------
 
-function endRound(s, winnerIdx) {
+// `winnerHandCounts` is true for a 7♥ win: the winner's own remaining hand
+// is scored too, unlike an ordinary win by emptying your hand (0 points).
+function endRound(s, winnerIdx, winnerHandCounts = false) {
   s.pending = null;
   s.roundWinner = winnerIdx;
 
-  // Everyone adds up the cards left in their hand (winner scores 0).
+  // Everyone adds up the cards left in their hand.
   s.players.forEach((p, i) => {
     if (p.eliminated) {
       p.lastRoundPoints = null;
       return;
     }
-    const pts = i === winnerIdx ? 0 : handPoints(p.hand);
+    const pts = i === winnerIdx && !winnerHandCounts ? 0 : handPoints(p.hand);
     p.lastRoundPoints = pts;
     p.total += pts;
   });

@@ -82,10 +82,12 @@ Key rules for the code:
 - **Your turn:** play a card matching the suit or value, or draw 1. A drawn card can't be played that turn.
   Play always goes the same direction.
 - **2:** the next player draws 2. Another 2 stacks the penalty (+2 each time).
-- **A♠:** the next player draws 5. Any Ace passes the penalty on, and it doesn't grow.
-- **8:** the next player is skipped. Another 8 passes the skip on.
+- **A♠:** the next player draws 5. Any Ace stacks the penalty, growing it by 5 each time (10, 15, …).
+- **8:** the next player is skipped. They can cancel it by playing their own 8.
 - **J:** wild, and names a suit that must be followed. A J or the 7♥ can also answer it.
-- **7♥:** wild, ends the round immediately, and the player who played it wins the round.
+- **7♥:** wild, ends the round immediately, and the player who played it wins the round —
+  but unlike winning by emptying your hand, any cards still in the winner's own hand are
+  scored against them too.
 - **Pending penalties:** only the matching card type can answer one. A J or the 7♥ can't cancel it.
 - **Empty draw pile:** reshuffle the discard pile, except its top card, into a new draw pile.
 - **Points for cards left in hand:**
@@ -98,7 +100,8 @@ Key rules for the code:
   | 10, Q, K | 10 |
   | all others | 5 |
 
-  The round winner scores 0.
+  The round winner scores 0, except when they won by playing 7♥: then their own
+  remaining hand is scored too, using this same table.
 - **Elimination:** a total of 502 or more eliminates a player. The round winner is never eliminated that round.
   The last player under 502 wins; if everyone crosses 502, the lowest total wins.
 
