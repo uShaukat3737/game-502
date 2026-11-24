@@ -55,7 +55,7 @@ src/
     GameScreen.js            The table: state, AI turns, your moves, restart, saving results
     HistoryScreen.js         BONUS: past games list with win/loss stats
   services/
-    firebaseConfig.js        Your Firebase keys go here
+    firebaseConfig.js        Reads Firebase keys from .env (see "Firebase" section below)
     historyService.js        Save/load history (Firestore, or device storage as a fallback)
 ```
 
@@ -76,10 +76,16 @@ src/
 ## Firebase (bonus): score history
 
 1. Create a project at https://console.firebase.google.com → add a **Web app** → copy the config.
-2. Paste it into `src/services/firebaseConfig.js`.
-3. In the Firebase console, open **Firestore Database → Create database** (test mode is fine for a demo).
-4. Finished games are saved to the `gameHistory` collection. The History screen reads them,
+2. In the Firebase console, open **Firestore Database → Create database** (test mode is fine
+   for a demo), and set its rules to allow access to the `gameHistory` collection.
+3. Copy `.env.example` to a new file named `.env` in the project root, and fill in the real
+   values from step 1. `.env` is git-ignored — it is never committed, so each developer
+   (Qazi and Usman) keeps their own local copy. Share the values with each other directly
+   (not through the repo).
+4. Restart the dev server with the cache cleared so the new env vars are picked up:
+   `npx expo start -c`.
+5. Finished games are saved to the `gameHistory` collection. The History screen reads them,
    newest first, and shows "Source: Firebase Firestore".
 
-Until the config is filled in, the app saves history on the device (AsyncStorage),
-so it always runs without errors.
+Until `.env` is filled in, `src/services/firebaseConfig.js` falls back to placeholder values
+and the app saves history on the device (AsyncStorage) instead, so it always runs without errors.
