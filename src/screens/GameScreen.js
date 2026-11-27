@@ -49,8 +49,16 @@ const sortHand = (hand) =>
 
 function pendingText(pending) {
   if (!pending) return null;
-  if (pending.type === 'draw2') return `+${pending.amount} pending · answer with any 2`;
-  if (pending.type === 'ace') return '+5 pending (A♠) · answer with any Ace';
+  if (pending.type === 'draw2') {
+    return pending.roundWinner !== undefined
+      ? `Final-card penalty · take +${pending.amount}; round ends`
+      : `+${pending.amount} pending · answer with any 2`;
+  }
+  if (pending.type === 'ace') {
+    return pending.roundWinner !== undefined
+      ? 'Final-card penalty · take +5; round ends'
+      : '+5 pending (A♠) · answer with any Ace';
+  }
   return 'Skip pending · answer with an 8';
 }
 

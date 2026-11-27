@@ -18,17 +18,18 @@ Built with Expo SDK 58, React Native 0.88 and React 19.
 | Rule | Where in code |
 |---|---|
 | 52 cards, 7 each, 2–6 players | `createDeck`, `startRound` |
-| First face-up card can't be 2, J, any A or 7♥ (it is reshuffled) | `isInvalidStartCard`, `startRound` |
+| First face-up card can't be 2, J, any A or 7♥ (it goes to the bottom; turn up the next card) | `isInvalidStartCard`, `startRound` |
 | Round 1: first player at the table starts. Later rounds: the player with the fewest points last round starts | `createGame`, `nextRoundStarter` |
 | Play a card matching suit or value, or draw 1 (a drawn card can't be played that turn) | `canPlayCard`, `drawOrAccept` |
 | **2** → next player draws 2; another 2 stacks (+2, +4, +6, +8) | `playCard` |
-| **A♠** → next player draws 5; any other Ace passes it on (it does not grow) | `playCard` |
+| **A♠** → next player draws 5; any other Ace passes it on (it stays at 5) | `playCard` |
 | **8** → next player is skipped; an 8 passes the skip on | `playCard` |
 | **J** → wild, names a suit the next player must follow | `playCard`, `SuitPicker` |
 | **7♥** → wild, ends the round at once; the player who played it wins the round | `playCard` |
 | A Jack or 7♥ cannot cancel a pending penalty | `canPlayCard` |
 | Empty draw pile → discard pile (except the top card) is reshuffled | `drawCards` |
-| Scoring: 7♥/A♠ 100 · 2/8/J 30 · other Aces 20 · 10/Q/K 10 · others 5 · round winner 0 | `cardPoints` |
+| Scoring: 7♥/A♠ 100 · 2/8/J 30 · other Aces 20 · 10/Q/K 10 · others 5; an empty-hand winner scores 0, while a 7♥ winner scores their remaining hand | `cardPoints`, `endRound` |
+| Going out on a 2 or A♠ forces the next player to draw the penalty before the round is scored | `playCard`, `drawOrAccept` |
 | 502+ points eliminates a player. The last player under 502 wins (if everyone crosses 502, the lowest total wins) | `endRound` |
 
 ## Project structure

@@ -62,7 +62,7 @@ Key rules for the code:
 - **Game state shape:**
   - `players[]`, each with `hand`, `total`, `lastRoundPoints` and `eliminated`
   - `drawPile`, `discardPile` (the last item is the top card), `current`, `activeSuit`
-  - `pending`, which is `{type:'draw2'|'ace', amount}`, `{type:'skip'}` or `null`
+  - `pending`, which is `{type:'draw2'|'ace', amount}` (optionally with `roundWinner` when a final 2 or A♠ must be drawn), `{type:'skip'}` or `null`
   - `phase`, which is `'playing'`, `'roundOver'` or `'gameOver'`
   - `round`, `roundWinner`, `gameWinner`, `log`, `lastAction`
 - **`GameScreen` owns the game state** through `useState`:
@@ -77,18 +77,19 @@ Key rules for the code:
 ## 502 rules (source of truth for engine.js)
 
 - **Deal:** 52 cards, 7 each, 2–6 players. If the first face-up card is a 2, a J, any A or the 7♥,
-  reshuffle it and turn up another.
+  put it at the bottom of the deck and turn up the next card.
 - **Who starts:** in round 1, player 0. In later rounds, the active player with the fewest points last round.
 - **Your turn:** play a card matching the suit or value, or draw 1. A drawn card can't be played that turn.
   Play always goes the same direction.
 - **2:** the next player draws 2. Another 2 stacks the penalty (+2 each time).
-- **A♠:** the next player draws 5. Any Ace stacks the penalty, growing it by 5 each time (10, 15, …).
-- **8:** the next player is skipped. They can cancel it by playing their own 8.
+- **A♠:** the next player draws 5. Any other Ace passes the penalty on; it stays at 5.
+- **8:** the next player is skipped. They can pass the skip to the player after them by playing an 8.
 - **J:** wild, and names a suit that must be followed. A J or the 7♥ can also answer it.
 - **7♥:** wild, ends the round immediately, and the player who played it wins the round —
   but unlike winning by emptying your hand, any cards still in the winner's own hand are
   scored against them too.
 - **Pending penalties:** only the matching card type can answer one. A J or the 7♥ can't cancel it.
+- **Going out on a penalty:** if a player's last card is a 2 or A♠, the next player must draw the penalty without answering; then the round is scored.
 - **Empty draw pile:** reshuffle the discard pile, except its top card, into a new draw pile.
 - **Points for cards left in hand:**
 

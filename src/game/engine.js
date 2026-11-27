@@ -127,11 +127,10 @@ export function startRound(prev, starter) {
     });
   }
 
-  // Turn up the first card. Special start cards go back into the deck.
+  // Turn up the first card. Special start cards go to the bottom of the deck.
   let first = deck.pop();
   while (isInvalidStartCard(first)) {
     deck.unshift(first);
-    deck = shuffle(deck);
     first = deck.pop();
   }
 
@@ -163,6 +162,7 @@ export function canPlayCard(state, card) {
   // A penalty is waiting: only the matching card type may answer it.
   // (A Jack or the 7♥ can NOT cancel a pending penalty.)
   if (pending) {
+    if (pending.roundWinner !== undefined) return false;
     if (pending.type === 'draw2') return card.rank === '2';
     if (pending.type === 'ace') return card.rank === 'A';
     if (pending.type === 'skip') return card.rank === '8';
@@ -224,14 +224,10 @@ export function playCard(prev, playerIdx, cardId, chosenSuit) {
     s.pending = { type: 'ace', amount: 5 };
     msg += ' (next draws 5)';
   } else if (card.rank === 'A' && s.pending && s.pending.type === 'ace') {
-    // Any Ace stacks the A♠ penalty, growing it by 5 each time.
-    const amount = s.pending.amount + 5;
-    s.pending = { type: 'ace', amount };
-    msg += ` (stacks to ${amount})`;
+    msg += ' (passes the +5 penalty on)';
   } else if (card.rank === '8' && s.pending && s.pending.type === 'skip') {
-    // Playing an 8 in response to a pending skip cancels it outright.
-    s.pending = null;
-    msg += ' (cancels the skip)';
+    s.pending = { type: 'skip' };
+    msg += ' (passes the skip on)';
   } else if (card.rank === '8') {
     s.pending = { type: 'skip' };
     msg += ' (next is skipped)';
@@ -244,6 +240,11 @@ export function playCard(prev, playerIdx, cardId, chosenSuit) {
   // Emptying your hand ends the round.
   if (p.hand.length === 0) {
     addLog(s, `${p.name} has no cards left!`);
+    if (card.rank === '2' || isAceOfSpades(card)) {
+      s.pending.roundWinner = playerIdx;
+      s.current = nextPlayerIndex(s, playerIdx);
+      return s;
+    }
     return endRound(s, playerIdx);
   }
 
@@ -259,6 +260,7 @@ export function drawOrAccept(prev, playerIdx) {
   const p = s.players[playerIdx];
 
   if (s.pending) {
+    const roundWinner = s.pending.roundWinner;
     if (s.pending.type === 'skip') {
       addLog(s, `${p.name} is skipped`);
     } else {
@@ -266,6 +268,10 @@ export function drawOrAccept(prev, playerIdx) {
       addLog(s, `${p.name} takes the penalty and draws ${n}`);
     }
     s.pending = null;
+    if (roundWinner !== undefined) {
+      s.current = nextPlayerIndex(s, playerIdx);
+      return endRound(s, roundWinner);
+    }
   } else {
     const n = drawCards(s, playerIdx, 1);
     addLog(s, n ? `${p.name} drew a card` : `${p.name} could not draw (no cards left)`);
