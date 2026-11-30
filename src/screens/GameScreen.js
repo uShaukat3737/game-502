@@ -7,7 +7,6 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
-  FadeInUp,
   FadeOut,
   LinearTransition,
   ZoomIn,
@@ -26,14 +25,18 @@ import {
   topCard,
 } from '../game/engine';
 import { chooseAiMove } from '../game/ai';
-import { isJack, isRedSuit, RANKS, SUIT_NAME, SUIT_SYMBOL, SUITS } from '../game/deck';
+import { isJack, isWild, RANKS, SUIT_NAME, SUIT_SYMBOL, SUITS } from '../game/deck';
 import { saveGameResult } from '../services/historyService';
 import PlayingCard, { CardBack, CardFace } from '../components/PlayingCard';
 import OpponentSeat from '../components/OpponentSeat';
 import SuitPicker from '../components/SuitPicker';
 import RoundResultModal from '../components/RoundResultModal';
 import GameButton from '../components/GameButton';
-import { colors, radius } from '../theme';
+import ArcadeBackground from '../components/ArcadeBackground';
+import ScoreBar from '../components/ScoreBar';
+import AudioToggles from '../components/AudioToggles';
+import { playSound } from '../services/soundService';
+import { boxGlow, colors, fonts, radius, suitColors, textGlow } from '../theme';
 
 const AI_NAMES = ['Nova', 'Blaze', 'Echo', 'Rook', 'Zara'];
 const AI_DELAY = 900; // ms the computer "thinks" before moving
@@ -46,6 +49,20 @@ const sortHand = (hand) =>
       ? RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank)
       : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)
   );
+
+// Which sound goes with the card that was just played?
+function cardSoundName(state) {
+  if (isWild(topCard(state))) return 'wild';
+  if (state.pending) return state.pending.type === 'skip' ? 'skip' : 'penalty';
+  return 'cardPlay';
+}
+
+// Which sound goes with the end of a round or game (from the human's point of view)?
+function resultSoundName(state) {
+  if (state.phase === 'gameOver') return state.players[state.gameWinner].isHuman ? 'gameWin' : 'gameOver';
+  if (state.roundWinner === HUMAN) return 'roundWin';
+  return state.players[HUMAN].eliminated ? 'gameOver' : 'roundLose';
+}
 
 function pendingText(pending) {
   if (!pending) return null;
@@ -100,6 +117,26 @@ export default function GameScreen({ navigation, route }) {
     return () => clearTimeout(timer);
   }, [game]);
 
+  // ---- Sound effects --------------------------------------------------------
+  // Work out what just happened by comparing this state with the previous one.
+  const prevGameRef = useRef(game);
+  useEffect(() => {
+    const prev = prevGameRef.current;
+    prevGameRef.current = game;
+    // Nothing to compare after a restart, and no sound for dealing a new round.
+    if (!prev || prev === game || prev.phase !== 'playing') return;
+
+    const cardWasPlayed = game.discardPile.length > prev.discardPile.length;
+    const someoneDrew = game.players.some((p, i) => p.hand.length > prev.players[i].hand.length);
+    let moveSound = null;
+    if (cardWasPlayed) moveSound = cardSoundName(game);
+    else if (someoneDrew) moveSound = 'cardDraw';
+    if (moveSound) playSound(moveSound);
+
+    // Round or game just ended: play the jingle a moment after the card sound.
+    if (game.phase !== 'playing') playSound(resultSoundName(game), moveSound ? 450 : 0);
+  }, [game]);
+
   // ---- Save to history when the game ends (or when you are knocked out) ----
   useEffect(() => {
     if (savedRef.current) return;
@@ -146,6 +183,7 @@ export default function GameScreen({ navigation, route }) {
 
   const restart = useCallback(() => {
     savedRef.current = false;
+    prevGameRef.current = null; // so the sound effect check skips this reset
     setJackToPlay(null);
     setGame(createGame(playerDefs));
   }, [playerDefs]);
@@ -168,6 +206,7 @@ export default function GameScreen({ navigation, route }) {
   const shakeX = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
   const shake = () => {
+    playSound('invalid');
     shakeX.value = withSequence(
       withTiming(-8, { duration: 50 }),
       withTiming(8, { duration: 50 }),
@@ -186,132 +225,141 @@ export default function GameScreen({ navigation, route }) {
   if (game.phase !== 'playing') status = 'Round over';
   else if (me.eliminated) status = `Spectating · ${currentName} is playing`;
   else if (isMyTurn) status = myPlayable.length ? 'Your turn · tap a glowing card' : 'Your turn · no playable card, draw';
-  else status = `${currentName} is thinking…`;
+  else status = `${currentName} is thinking...`;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <GameButton title="✕ Menu" small variant="ghost" onPress={confirmQuit} />
-        <View style={{ alignItems: 'center' }}>
-          <Text style={styles.roundLabel}>ROUND</Text>
-          <Text style={styles.roundNum}>{game.round}</Text>
-        </View>
-        <GameButton title="↻ Restart" small variant="secondary" onPress={confirmRestart} />
-      </View>
-
-      {/* Opponents */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.opponents}
-        style={{ flexGrow: 0 }}
-      >
-        {opponentsList.map((p) => (
-          <OpponentSeat key={p.id} player={p} isTurn={game.phase === 'playing' && game.current === p.id} />
-        ))}
-      </ScrollView>
-
-      {/* Table centre */}
-      <View style={styles.table}>
-        <View style={styles.piles}>
-          <Pressable onPress={onDraw} disabled={!isMyTurn} style={styles.pileCol}>
-            <View>
-              <CardBack size={1.25} style={{ position: 'absolute', top: 4, left: 4 }} />
-              <CardBack size={1.25} style={isMyTurn && myPlayable.length === 0 ? styles.drawHint : null} />
-            </View>
-            <Text style={styles.pileLabel}>Draw · {game.drawPile.length}</Text>
-          </Pressable>
-
-          <View style={styles.pileCol}>
-            <Animated.View key={top.id + game.discardPile.length} entering={ZoomIn.springify().damping(13)}>
-              <CardFace card={top} size={1.25} />
-            </Animated.View>
-            <Text style={styles.pileLabel}>Discard</Text>
+    <ArcadeBackground>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        {/* Top bar */}
+        <View style={styles.topBar}>
+          <View style={styles.topLeft}>
+            <GameButton title="MENU" small variant="ghost" onPress={confirmQuit} />
+            <AudioToggles />
           </View>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={styles.roundLabel}>ROUND</Text>
+            <Text style={styles.roundNum}>{game.round}</Text>
+          </View>
+          <GameButton title="RESTART" small variant="secondary" onPress={confirmRestart} />
         </View>
 
-        {showSuitChip && (
-          <Animated.View entering={FadeIn} style={styles.suitChip}>
-            <Text style={styles.suitChipText}>
-              Suit to follow:{' '}
-              <Text style={{ color: isRedSuit(game.activeSuit) ? '#FF6B81' : colors.text, fontSize: 18 }}>
-                {SUIT_SYMBOL[game.activeSuit]} {SUIT_NAME[game.activeSuit]}
-              </Text>
-            </Text>
-          </Animated.View>
-        )}
-
-        {game.pending && (
-          <Animated.View entering={ZoomIn} exiting={FadeOut} style={styles.pendingBanner}>
-            <Text style={styles.pendingText}>{pendingText(game.pending)}</Text>
-          </Animated.View>
-        )}
-
-        <Text style={styles.lastAction} numberOfLines={2}>
-          {game.lastAction}
-        </Text>
-      </View>
-
-      {/* Your area */}
-      <View style={[styles.myArea, isMyTurn && styles.myAreaActive]}>
-        <Animated.View style={[styles.statusRow, shakeStyle]}>
-          <Text style={[styles.status, isMyTurn && { color: colors.primary }]}>{status}</Text>
-        </Animated.View>
-        <View style={styles.meRow}>
-          <Text style={styles.meName}>
-            {me.name} · <Text style={{ color: colors.accent }}>{me.total} pts</Text>
-          </Text>
-          <Text style={styles.meCount}>{me.hand.length} cards</Text>
-        </View>
-
+        {/* Opponents */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.hand}
+          contentContainerStyle={styles.opponents}
+          style={{ flexGrow: 0 }}
         >
-          {sortHand(me.hand).map((card, i) => (
-            <Animated.View
-              key={card.id}
-              entering={FadeInUp.delay(i * 40)}
-              layout={LinearTransition.springify().damping(16)}
-              style={{ marginLeft: i === 0 ? 0 : me.hand.length > 8 ? -16 : 4 }}
-            >
-              <PlayingCard
-                card={card}
-                playable={isMyTurn && canPlayCard(game, card)}
-                dim={isMyTurn && !canPlayCard(game, card)}
-                onPress={() => onCardPress(card)}
-              />
-            </Animated.View>
+          {opponentsList.map((p) => (
+            <OpponentSeat key={p.id} player={p} isTurn={game.phase === 'playing' && game.current === p.id} />
           ))}
         </ScrollView>
 
-        <GameButton
-          title={isMyTurn ? drawActionLabel(game) : 'Waiting…'}
-          variant={isMyTurn && myPlayable.length === 0 ? 'primary' : 'secondary'}
-          disabled={!isMyTurn}
-          onPress={onDraw}
-          style={styles.drawBtn}
+        {/* Table centre */}
+        <View style={styles.table}>
+          <View style={styles.piles}>
+            <Pressable onPress={onDraw} disabled={!isMyTurn} style={styles.pileCol}>
+              <View>
+                <CardBack size={1.25} style={{ position: 'absolute', top: 4, left: 4 }} />
+                <CardBack size={1.25} style={isMyTurn && myPlayable.length === 0 ? styles.drawHint : null} />
+              </View>
+              <Text style={styles.pileLabel}>DRAW · {game.drawPile.length}</Text>
+            </Pressable>
+
+            <View style={styles.pileCol}>
+              <Animated.View key={top.id + game.discardPile.length} entering={ZoomIn.duration(250)}>
+                <CardFace card={top} size={1.25} />
+              </Animated.View>
+              <Text style={styles.pileLabel}>DISCARD</Text>
+            </View>
+          </View>
+
+          {showSuitChip && (
+            <Animated.View entering={FadeIn} style={styles.suitChip}>
+              <Text style={styles.suitChipText}>
+                Suit to follow:{' '}
+                <Text style={{ color: suitColors[game.activeSuit].main, fontSize: 24 }}>
+                  {SUIT_SYMBOL[game.activeSuit]} {SUIT_NAME[game.activeSuit]}
+                </Text>
+              </Text>
+            </Animated.View>
+          )}
+
+          {game.pending && (
+            <Animated.View entering={ZoomIn} exiting={FadeOut} style={styles.pendingBanner}>
+              <Text style={styles.pendingText}>{pendingText(game.pending)}</Text>
+            </Animated.View>
+          )}
+
+          <Text style={styles.lastAction} numberOfLines={2}>
+            {game.lastAction}
+          </Text>
+        </View>
+
+        {/* Your area */}
+        <View style={[styles.myArea, isMyTurn && styles.myAreaActive]}>
+          <Animated.View style={[styles.statusRow, shakeStyle]}>
+            <Text style={[styles.status, isMyTurn && { color: colors.primary, ...textGlow(colors.primary, 6) }]}>
+              {status}
+            </Text>
+          </Animated.View>
+          <View style={styles.meRow}>
+            <Text style={styles.meName}>{me.name.toUpperCase()}</Text>
+            <Text style={styles.meCount}>
+              {me.total} pts · {me.hand.length} cards
+            </Text>
+          </View>
+          <ScoreBar total={me.total} height={8} style={styles.meBar} />
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.hand}
+          >
+            {sortHand(me.hand).map((card, i) => (
+              <Animated.View
+                key={card.id}
+                entering={FadeIn.delay(i * 30).duration(250)}
+                layout={LinearTransition.duration(200)}
+                style={{ marginLeft: i === 0 ? 0 : me.hand.length > 7 ? -18 : 4 }}
+              >
+                <PlayingCard
+                  card={card}
+                  playable={isMyTurn && canPlayCard(game, card)}
+                  dim={isMyTurn && !canPlayCard(game, card)}
+                  onPress={() => onCardPress(card)}
+                />
+              </Animated.View>
+            ))}
+          </ScrollView>
+
+          <GameButton
+            title={isMyTurn ? drawActionLabel(game).toUpperCase() : 'WAITING...'}
+            variant={isMyTurn && myPlayable.length === 0 ? 'primary' : 'secondary'}
+            disabled={!isMyTurn}
+            silent // the draw sound plays instead of the click
+            onPress={onDraw}
+            style={styles.drawBtn}
+          />
+        </View>
+
+        <SuitPicker visible={!!jackToPlay} onPick={onSuitPicked} onCancel={() => setJackToPlay(null)} />
+
+        <RoundResultModal
+          state={game}
+          visible={game.phase !== 'playing'}
+          humanJustOut={humanJustOut}
+          onNextRound={() => setGame((g) => continueToNextRound(g))}
+          onPlayAgain={restart}
+          onHome={() => navigation.goBack()}
         />
-      </View>
-
-      <SuitPicker visible={!!jackToPlay} onPick={onSuitPicked} onCancel={() => setJackToPlay(null)} />
-
-      <RoundResultModal
-        state={game}
-        visible={game.phase !== 'playing'}
-        humanJustOut={humanJustOut}
-        onNextRound={() => setGame((g) => continueToNextRound(g))}
-        onPlayAgain={restart}
-        onHome={() => navigation.goBack()}
-      />
-    </SafeAreaView>
+      </SafeAreaView>
+    </ArcadeBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+  safe: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -319,15 +367,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  roundLabel: { color: colors.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 2 },
-  roundNum: { color: colors.text, fontSize: 22, fontWeight: '900', marginTop: -2 },
+  topLeft: { flexDirection: 'row', gap: 6 },
+  roundLabel: { color: colors.textDim, fontFamily: fonts.pixel, fontSize: 8 },
+  roundNum: { color: colors.primary, fontFamily: fonts.pixel, fontSize: 20, marginTop: 4, ...textGlow(colors.primary, 8) },
   opponents: { paddingHorizontal: 10, paddingVertical: 6 },
   table: {
     flex: 1,
     marginHorizontal: 14,
     marginVertical: 8,
-    borderRadius: 120,
-    backgroundColor: colors.bgAlt,
+    borderRadius: radius.lg,
+    backgroundColor: 'rgba(12,19,48,0.85)',
     borderWidth: 2,
     borderColor: colors.border,
     alignItems: 'center',
@@ -336,27 +385,29 @@ const styles = StyleSheet.create({
   },
   piles: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
   pileCol: { alignItems: 'center', marginHorizontal: 18 },
-  pileLabel: { color: colors.textDim, fontSize: 12, marginTop: 10, fontWeight: '700' },
-  drawHint: { borderWidth: 3, borderColor: colors.primary, borderRadius: radius.sm + 2 },
+  pileLabel: { color: colors.textDim, fontFamily: fonts.pixel, fontSize: 8, marginTop: 12 },
+  drawHint: { borderColor: colors.primary, ...boxGlow(colors.primary, 10) },
   suitChip: {
     marginTop: 12,
     paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceLight,
+    paddingVertical: 2,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  suitChipText: { color: colors.textDim, fontWeight: '700' },
+  suitChipText: { color: colors.textDim, fontFamily: fonts.body, fontSize: 20 },
   pendingBanner: {
     marginTop: 10,
     paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,84,112,0.18)',
-    borderWidth: 1,
+    paddingVertical: 4,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,59,78,0.15)',
+    borderWidth: 1.5,
     borderColor: colors.danger,
   },
-  pendingText: { color: colors.danger, fontWeight: '800', fontSize: 13 },
-  lastAction: { color: colors.text, marginTop: 12, textAlign: 'center', fontSize: 13, opacity: 0.85 },
+  pendingText: { color: colors.danger, fontFamily: fonts.body, fontSize: 20 },
+  lastAction: { color: colors.text, fontFamily: fonts.body, marginTop: 10, textAlign: 'center', fontSize: 20, opacity: 0.9 },
   myArea: {
     backgroundColor: colors.bgAlt,
     borderTopLeftRadius: radius.lg,
@@ -366,17 +417,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 2,
     borderColor: colors.border,
   },
-  myAreaActive: { borderColor: colors.primary },
+  myAreaActive: { borderColor: colors.primary, ...boxGlow(colors.primary, 10) },
   statusRow: { alignItems: 'center' },
-  status: { color: colors.textDim, fontWeight: '800', fontSize: 14 },
+  status: { color: colors.textDim, fontFamily: fonts.body, fontSize: 22 },
   meRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: 16,
     marginTop: 4,
   },
-  meName: { color: colors.text, fontWeight: '800' },
-  meCount: { color: colors.textDim, fontWeight: '600' },
+  meName: { color: colors.text, fontFamily: fonts.pixel, fontSize: 10 },
+  meCount: { color: colors.accent, fontFamily: fonts.body, fontSize: 20 },
+  meBar: { marginHorizontal: 16, marginTop: 4 },
   hand: { paddingHorizontal: 14, paddingTop: 22, paddingBottom: 6, alignItems: 'flex-end' },
   drawBtn: { marginHorizontal: 16, marginTop: 6 },
 });

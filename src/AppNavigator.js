@@ -13,7 +13,7 @@ const Stack = createNativeStackNavigator();
 
 const navTheme = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bgAlt, primary: colors.primary },
+  colors: { ...DarkTheme.colors, background: colors.bg, card: colors.bgAlt, primary: colors.primary, border: colors.border },
 };
 
 export default function AppNavigator() {

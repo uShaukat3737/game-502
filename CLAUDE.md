@@ -11,7 +11,7 @@ You play against 1–5 computer opponents on one device.
 Assignment constraints. Do not break these.
 - **Same rules as the original.** The rules in `src/game/engine.js` must match the website's rules exactly.
   Don't "improve" or simplify them.
-- **Original UI.** Keep our own look (the "Midnight Ember" theme in `src/theme.js`). Don't copy the original site's design.
+- **Original UI.** Keep our own look (the neon "Retro Arcade" theme in `src/theme.js`, based on the reference images in `assets/`). Don't copy the original site's design.
 - **Forbidden features.** Do not add voice, chat, or a game guide or tutorial.
 - **Required.** A restart/replay option, correct game-over handling, and the app must run without errors.
 - **Bonus.** Score history in Firebase (Firestore). It is already implemented and falls back to AsyncStorage.
@@ -50,10 +50,16 @@ src/theme.js               colours / radius / font sizes: use these, don't hard-
 src/game/deck.js           cards, shuffle, special-card predicates, cardPoints()
 src/game/engine.js         ALL rules, as pure functions (state in → new state out, never mutate)
 src/game/ai.js             chooseAiMove(): returns {type:'play', cardId, suit?} or {type:'draw'}
-src/components/            PlayingCard, GameButton, OpponentSeat, SuitPicker, RoundResultModal
+src/components/            PlayingCard, GameButton, OpponentSeat, SuitPicker, RoundResultModal,
+                           ArcadeBackground (grid backdrop), NeonPanel (glowing box), ScoreBar (score vs 502)
 src/screens/               HomeScreen, GameScreen, HistoryScreen
-src/services/              firebaseConfig.js (placeholder keys), historyService.js
+src/services/              firebaseConfig.js (placeholder keys), historyService.js,
+                           musicService.js (looping music), soundService.js (sound effects)
+tools/generateSounds.js    builds every sound into assets/sounds/*.wav (node tools/generateSounds.js)
 ```
+Sounds are generated, not downloaded, so there are no licence issues. Music and effects have separate
+mute toggles (`AudioToggles`), both remembered in AsyncStorage. `GameScreen` picks the sound for each move by
+comparing the new game state with the previous one, so the engine stays free of audio code.
 
 Key rules for the code:
 - **The engine has no React or UI imports.** Every move function first clones the state (`clone()`), then

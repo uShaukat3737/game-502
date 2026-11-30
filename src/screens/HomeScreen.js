@@ -1,9 +1,9 @@
 // HomeScreen.js
-// Main menu: enter your name, choose how many computer opponents (1–5),
+// Main menu: enter your name, choose how many computer opponents (1-5),
 // start a game, or open the score history.
 
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, {
@@ -15,27 +15,31 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import ArcadeBackground from '../components/ArcadeBackground';
 import GameButton from '../components/GameButton';
+import AudioToggles from '../components/AudioToggles';
+import NeonPanel from '../components/NeonPanel';
 import { CardFace } from '../components/PlayingCard';
-import { colors, radius } from '../theme';
+import { boxGlow, colors, fonts, radius, textGlow } from '../theme';
 
 const NAME_KEY = '@502_player_name';
 
-// A fanned set of decorative cards that gently sways on the menu.
+// A fanned set of decorative cards (K of hearts, Q of spades, J of diamonds)
+// that gently sways on the menu.
 function CardFan() {
   const sway = useSharedValue(0);
   useEffect(() => {
     sway.value = withRepeat(
-      withSequence(withTiming(1, { duration: 1600 }), withTiming(-1, { duration: 1600 })),
+      withSequence(withTiming(1, { duration: 3000 }), withTiming(-1, { duration: 3000 })),
       -1,
       true
     );
   }, [sway]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${sway.value * 4}deg` }] }));
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${sway.value * 1.5}deg` }] }));
   const cards = [
-    { id: 'JS', rank: 'J', suit: 'S' },
-    { id: '7H', rank: '7', suit: 'H' },
-    { id: 'AS', rank: 'A', suit: 'S' },
+    { id: 'KH', rank: 'K', suit: 'H' },
+    { id: 'QS', rank: 'Q', suit: 'S' },
+    { id: 'JD', rank: 'J', suit: 'D' },
   ];
   return (
     <Animated.View style={[styles.fan, style]}>
@@ -44,14 +48,24 @@ function CardFan() {
           key={c.id}
           style={{
             position: 'absolute',
-            transform: [{ rotate: `${(i - 1) * 16}deg` }, { translateX: (i - 1) * 34 }],
+            transform: [{ rotate: `${(i - 1) * 16}deg` }, { translateX: (i - 1) * 40 }],
           }}
         >
-          <CardFace card={c} size={1.15} />
+          <CardFace card={c} size={1.1} />
         </View>
       ))}
     </Animated.View>
   );
+}
+
+// Text that blinks on and off like an arcade "INSERT COIN" prompt.
+function BlinkText({ children, style }) {
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    opacity.value = withRepeat(withSequence(withTiming(0.5, { duration: 1200 }), withTiming(1, { duration: 1200 })), -1, true);
+  }, [opacity]);
+  const anim = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return <Animated.Text style={[style, anim]}>{children}</Animated.Text>;
 }
 
 export default function HomeScreen({ navigation }) {
@@ -69,87 +83,112 @@ export default function HomeScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Animated.View entering={FadeInDown.duration(700)} style={styles.header}>
-          <CardFan />
-          <Text style={styles.title}>502</Text>
-          <Text style={styles.subtitle}>Shed your cards · Stay under 502</Text>
-        </Animated.View>
+    <ArcadeBackground>
+      <SafeAreaView style={styles.safe}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+            <View style={styles.musicRow}>
+              <AudioToggles />
+            </View>
+            <Animated.View entering={FadeInDown.duration(700)} style={styles.header}>
+              <CardFan />
+              <Text style={styles.title}>502</Text>
+              <Text style={styles.titleSub}>CARD GAME</Text>
+              <Text style={styles.subtitle}>RETRO ARCADE EDITION</Text>
+            </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(250).duration(600)} style={styles.panel}>
-          <Text style={styles.label}>Your name</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="Player"
-            placeholderTextColor={colors.textDim}
-            style={styles.input}
-            maxLength={14}
-          />
+            <Animated.View entering={FadeInUp.delay(250).duration(600)}>
+              <NeonPanel title="PLAYER 1">
+                <Text style={styles.label}>YOUR NAME</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Player"
+                  placeholderTextColor={colors.textDim}
+                  style={styles.input}
+                  maxLength={14}
+                />
 
-          <Text style={styles.label}>Computer opponents</Text>
-          <View style={styles.segment}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => setOpponents(n)}
-                style={[styles.segBtn, opponents === n && styles.segActive]}
-              >
-                <Text style={[styles.segText, opponents === n && styles.segTextActive]}>{n}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={styles.hint}>{opponents + 1} players at the table</Text>
+                <Text style={styles.label}>COMPUTER OPPONENTS</Text>
+                <View style={styles.segment}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => setOpponents(n)}
+                      style={[styles.segBtn, opponents === n && styles.segActive]}
+                    >
+                      <Text style={[styles.segText, opponents === n && styles.segTextActive]}>{n}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.hint}>{opponents + 1} players at the table</Text>
 
-          <GameButton title="Start game" onPress={start} style={{ marginTop: 18 }} />
-          <GameButton
-            title="Score history"
-            variant="ghost"
-            onPress={() => navigation.navigate('History')}
-            style={{ marginTop: 10 }}
-          />
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+                <BlinkText style={styles.blink}>INSERT COIN</BlinkText>
+                <GameButton title="START GAME" onPress={start} />
+                <GameButton
+                  title="SCORE HISTORY"
+                  variant="secondary"
+                  onPress={() => navigation.navigate('History')}
+                  style={{ marginTop: 10 }}
+                />
+              </NeonPanel>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ArcadeBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  container: { flex: 1, justifyContent: 'center', padding: 22 },
-  header: { alignItems: 'center', marginBottom: 26 },
-  fan: { height: 120, width: 200, alignItems: 'center', justifyContent: 'center', marginBottom: 18 },
+  safe: { flex: 1 },
+  container: { flexGrow: 1, justifyContent: 'center', padding: 22 },
+  musicRow: { alignItems: 'flex-end', marginBottom: 10 },
+  header: { alignItems: 'center', marginBottom: 22 },
+  fan: { height: 140, width: 240, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   title: {
-    fontSize: 72,
-    fontWeight: '900',
+    fontFamily: fonts.pixel,
+    fontSize: 56,
     color: colors.primary,
     letterSpacing: 4,
-    textShadowColor: 'rgba(255,138,61,0.45)',
-    textShadowRadius: 18,
+    ...textGlow(colors.accent, 18),
   },
-  subtitle: { color: colors.textDim, fontSize: 15, marginTop: -4 },
-  panel: {
-    backgroundColor: colors.bgAlt,
-    borderRadius: radius.lg,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  label: { color: colors.textDim, fontWeight: '700', marginBottom: 8, marginTop: 6 },
+  titleSub: { fontFamily: fonts.pixel, fontSize: 18, color: colors.accent, marginTop: 10, ...textGlow(colors.accent, 10) },
+  subtitle: { fontFamily: fonts.body, fontSize: 26, color: colors.teal, marginTop: 8, letterSpacing: 2 },
+  label: { color: colors.textDim, fontFamily: fonts.pixel, fontSize: 8, marginBottom: 8, marginTop: 6 },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     color: colors.text,
+    fontFamily: fonts.body,
     borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.border,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
+    paddingVertical: 8,
+    fontSize: 24,
     marginBottom: 10,
   },
-  segment: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.md, padding: 4 },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: radius.sm, alignItems: 'center' },
-  segActive: { backgroundColor: colors.accent },
-  segText: { color: colors.text, fontWeight: '800', fontSize: 16 },
-  segTextActive: { color: '#0E1424' },
-  hint: { color: colors.textDim, fontSize: 12, marginTop: 6, textAlign: 'center' },
+  segment: { flexDirection: 'row', gap: 6 },
+  segBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    alignItems: 'center',
+  },
+  segActive: { borderColor: colors.primary, backgroundColor: colors.primary, ...boxGlow(colors.primary, 8) },
+  segText: { color: colors.text, fontFamily: fonts.pixel, fontSize: 14 },
+  segTextActive: { color: '#04101F' },
+  hint: { color: colors.textDim, fontFamily: fonts.body, fontSize: 18, marginTop: 8, textAlign: 'center' },
+  blink: {
+    color: colors.warning,
+    fontFamily: fonts.pixel,
+    fontSize: 10,
+    textAlign: 'center',
+    marginTop: 14,
+    marginBottom: 10,
+    ...textGlow(colors.warning, 8),
+  },
 });

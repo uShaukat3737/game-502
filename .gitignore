@@ -40,3 +40,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# background music (large, kept out of the repo; the app skips music if it is missing)
+assets/bgMusic.mp3

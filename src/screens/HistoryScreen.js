@@ -8,8 +8,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 import { loadGameHistory, storageMode } from '../services/historyService';
+import ArcadeBackground from '../components/ArcadeBackground';
 import GameButton from '../components/GameButton';
-import { colors, radius } from '../theme';
+import { boxGlow, colors, fonts, radius, textGlow } from '../theme';
 
 function formatDate(ms) {
   const d = new Date(ms);
@@ -18,10 +19,11 @@ function formatDate(ms) {
 
 function HistoryItem({ item, index }) {
   const win = item.result === 'win';
+  const accent = win ? colors.success : colors.danger;
   return (
-    <Animated.View entering={FadeInRight.delay(Math.min(index, 10) * 60)} style={styles.card}>
+    <Animated.View entering={FadeInRight.delay(Math.min(index, 10) * 60)} style={[styles.card, { borderColor: accent }]}>
       <View style={styles.cardTop}>
-        <View style={[styles.badge, { backgroundColor: win ? colors.success : colors.danger }]}>
+        <View style={[styles.badge, { backgroundColor: accent }]}>
           <Text style={styles.badgeText}>{win ? 'WIN' : 'LOSS'}</Text>
         </View>
         <Text style={styles.date}>{formatDate(item.playedAt)}</Text>
@@ -71,49 +73,51 @@ export default function HistoryScreen({ navigation }) {
   const wins = items.filter((i) => i.result === 'win').length;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <GameButton title="← Back" small variant="ghost" onPress={() => navigation.goBack()} />
-        <Text style={styles.title}>Score History</Text>
-        <View style={{ width: 70 }} />
-      </View>
-      <Text style={styles.source}>Source: {storageMode()}</Text>
+    <ArcadeBackground>
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.header}>
+          <GameButton title="< BACK" small variant="ghost" onPress={() => navigation.goBack()} />
+          <Text style={styles.title}>HIGH SCORES</Text>
+          <View style={{ width: 70 }} />
+        </View>
+        <Text style={styles.source}>Source: {storageMode()}</Text>
 
-      <View style={styles.stats}>
-        <Stat label="Games" value={items.length} />
-        <Stat label="Wins" value={wins} color={colors.success} />
-        <Stat label="Losses" value={items.length - wins} color={colors.danger} />
-      </View>
+        <View style={styles.stats}>
+          <Stat label="GAMES" value={items.length} color={colors.primary} />
+          <Stat label="WINS" value={wins} color={colors.success} />
+          <Stat label="LOSSES" value={items.length - wins} color={colors.danger} />
+        </View>
 
-      {loading && items.length === 0 ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
-      ) : error ? (
-        <Text style={styles.empty}>⚠ {error}</Text>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(i) => String(i.id)}
-          renderItem={({ item, index }) => <HistoryItem item={item} index={index} />}
-          contentContainerStyle={{ padding: 16, paddingTop: 4 }}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.primary} />}
-          ListEmptyComponent={<Text style={styles.empty}>No games yet. Finish a game to see it here!</Text>}
-        />
-      )}
-    </SafeAreaView>
+        {loading && items.length === 0 ? (
+          <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
+        ) : error ? (
+          <Text style={styles.empty}>! {error}</Text>
+        ) : (
+          <FlatList
+            data={items}
+            keyExtractor={(i) => String(i.id)}
+            renderItem={({ item, index }) => <HistoryItem item={item} index={index} />}
+            contentContainerStyle={{ padding: 16, paddingTop: 4 }}
+            refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.primary} />}
+            ListEmptyComponent={<Text style={styles.empty}>No games yet. Finish a game to see it here!</Text>}
+          />
+        )}
+      </SafeAreaView>
+    </ArcadeBackground>
   );
 }
 
 function Stat({ label, value, color = colors.text }) {
   return (
-    <View style={styles.stat}>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
+    <View style={[styles.stat, { borderColor: color }, boxGlow(color, 5)]}>
+      <Text style={[styles.statValue, { color }, textGlow(color, 8)]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+  safe: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -121,8 +125,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 8,
   },
-  title: { color: colors.text, fontSize: 20, fontWeight: '900' },
-  source: { color: colors.textDim, textAlign: 'center', fontSize: 12, marginTop: 6 },
+  title: { color: colors.primary, fontFamily: fonts.pixel, fontSize: 14, ...textGlow(colors.primary, 8) },
+  source: { color: colors.textDim, fontFamily: fonts.body, textAlign: 'center', fontSize: 18, marginTop: 8 },
   stats: { flexDirection: 'row', margin: 16, gap: 10 },
   stat: {
     flex: 1,
@@ -130,34 +134,35 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: 12,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderWidth: 2,
   },
-  statValue: { fontSize: 24, fontWeight: '900' },
-  statLabel: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  statValue: { fontFamily: fonts.pixel, fontSize: 20 },
+  statLabel: { color: colors.textDim, fontFamily: fonts.pixel, fontSize: 7, marginTop: 8 },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgAlt,
     borderRadius: radius.md,
+    borderWidth: 2,
     padding: 14,
     marginBottom: 10,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
-  badgeText: { color: '#0E1424', fontWeight: '900', fontSize: 12 },
-  date: { color: colors.textDim, fontSize: 12 },
-  main: { color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 8 },
-  sub: { color: colors.textDim, marginTop: 2 },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm },
+  badgeText: { color: '#04101F', fontFamily: fonts.pixel, fontSize: 9 },
+  date: { color: colors.textDim, fontFamily: fonts.body, fontSize: 18 },
+  main: { color: colors.text, fontFamily: fonts.body, fontSize: 26, marginTop: 8 },
+  sub: { color: colors.textDim, fontFamily: fonts.body, fontSize: 18, marginTop: 2 },
   scores: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   scoreChip: {
     color: colors.text,
-    backgroundColor: colors.surfaceLight,
+    fontFamily: fonts.body,
+    backgroundColor: colors.surface,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
+    paddingVertical: 1,
+    borderRadius: radius.sm,
     marginRight: 6,
     marginTop: 4,
-    fontSize: 12,
+    fontSize: 18,
     overflow: 'hidden',
   },
-  empty: { color: colors.textDim, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  empty: { color: colors.textDim, fontFamily: fonts.body, fontSize: 22, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
 });

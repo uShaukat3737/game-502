@@ -2,7 +2,7 @@
 
 A mobile version of **502**, one of the games on https://502-game.vercel.app/.
 You play against 1–5 computer opponents. The rules match the original game,
-with our own UI ("Midnight Ember" theme) and animations built with **react-native-reanimated**.
+with our own UI (neon "Retro Arcade" theme) and animations built with **react-native-reanimated**.
 
 ## Run it
 

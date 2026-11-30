@@ -1,58 +1,145 @@
 // PlayingCard.js
-// Draws one card (face up or face down). Uses react-native-reanimated so the
+// Draws one card (face up or face down) in the neon retro-arcade style:
+// a dark card with a glowing suit-coloured frame, pips laid out like a real
+// deck, and a "502" circuit-style back. Uses react-native-reanimated so the
 // card springs up when it can be played and squashes slightly when pressed.
 
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
-import { isRedSuit, SUIT_SYMBOL } from '../game/deck';
-import { colors, radius } from '../theme';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SUIT_SYMBOL } from '../game/deck';
+import { boxGlow, colors, fonts, radius, suitColors, textGlow } from '../theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export const CARD_W = 62;
-export const CARD_H = 90;
+export const CARD_W = 70;
+export const CARD_H = 100;
 
-export function CardFace({ card, size = 1 }) {
-  const color = isRedSuit(card.suit) ? colors.cardRed : colors.cardBlack;
+// Where the pips go on number cards. Each pair is [x, y] as a fraction (0 to 1)
+// of the middle area of the card.
+const LEFT = 0.25;
+const RIGHT = 0.75;
+const MID = 0.5;
+const EIGHT_PIPS = [
+  [LEFT, 0.12], [RIGHT, 0.12], [LEFT, 0.37], [RIGHT, 0.37],
+  [LEFT, 0.63], [RIGHT, 0.63], [LEFT, 0.88], [RIGHT, 0.88],
+];
+const PIP_LAYOUT = {
+  A: [[MID, MID]],
+  2: [[MID, 0.15], [MID, 0.85]],
+  3: [[MID, 0.12], [MID, MID], [MID, 0.88]],
+  4: [[LEFT, 0.18], [RIGHT, 0.18], [LEFT, 0.82], [RIGHT, 0.82]],
+  5: [[LEFT, 0.18], [RIGHT, 0.18], [MID, MID], [LEFT, 0.82], [RIGHT, 0.82]],
+  6: [[LEFT, 0.15], [RIGHT, 0.15], [LEFT, MID], [RIGHT, MID], [LEFT, 0.85], [RIGHT, 0.85]],
+  7: [[LEFT, 0.15], [RIGHT, 0.15], [MID, 0.33], [LEFT, MID], [RIGHT, MID], [LEFT, 0.85], [RIGHT, 0.85]],
+  8: [[LEFT, 0.15], [RIGHT, 0.15], [MID, 0.33], [LEFT, MID], [RIGHT, MID], [MID, 0.67], [LEFT, 0.85], [RIGHT, 0.85]],
+  9: [...EIGHT_PIPS, [MID, MID]],
+  10: [...EIGHT_PIPS, [MID, 0.25], [MID, 0.75]],
+};
+const FACE_RANKS = ['J', 'Q', 'K'];
+
+// Pip size depends on how many pips share the card.
+const pipSize = (rank) => (rank === 'A' ? 34 : ['2', '3'].includes(rank) ? 20 : ['4', '5', '6'].includes(rank) ? 16 : 13);
+
+export function CardFace({ card, size = 1, highlight }) {
+  const suit = suitColors[card.suit];
   const symbol = SUIT_SYMBOL[card.suit];
+  const w = CARD_W * size;
+  const h = CARD_H * size;
+
+  // The middle area where pips are placed.
+  const areaX = 20 * size;
+  const areaY = 17 * size;
+  const areaW = w - areaX * 2;
+  const areaH = h - areaY * 2;
+
+  const isFace = FACE_RANKS.includes(card.rank);
+  const fs = pipSize(card.rank) * size;
+
   return (
-    <View style={[styles.card, styles.face, sizeStyle(size)]}>
-      <View style={styles.corner}>
-        <Text style={[styles.rank, { color, fontSize: 16 * size }]}>{card.rank}</Text>
-        <Text style={[styles.cornerSuit, { color, fontSize: 12 * size }]}>{symbol}</Text>
+    <View
+      style={[
+        styles.card,
+        { width: w, height: h, backgroundColor: suit.bg, borderColor: highlight ? colors.primary : suit.frame },
+        boxGlow(highlight ? colors.primary : suit.frame, highlight ? 10 : 4),
+      ]}
+    >
+      {/* thin inner line, like the circuit frame in the design */}
+      <View style={[styles.inner, { borderColor: suit.frame }]} />
+
+      {/* top-left corner */}
+      <View style={[styles.corner, { top: 4 * size, left: 5 * size }]}>
+        <Text style={[styles.rank, { color: suit.main, fontSize: 10 * size }, textGlow(suit.main, 4)]}>
+          {card.rank}
+        </Text>
+        <Text style={{ color: suit.main, fontSize: 11 * size }}>{symbol}</Text>
       </View>
-      <Text style={[styles.bigSuit, { color, fontSize: 30 * size }]}>{symbol}</Text>
-      <View style={[styles.corner, styles.cornerBottom]}>
-        <Text style={[styles.rank, { color, fontSize: 16 * size }]}>{card.rank}</Text>
+
+      {/* bottom-right corner (upside down) */}
+      <View style={[styles.corner, { bottom: 4 * size, right: 5 * size, transform: [{ rotate: '180deg' }] }]}>
+        <Text style={[styles.rank, { color: suit.main, fontSize: 10 * size }, textGlow(suit.main, 4)]}>
+          {card.rank}
+        </Text>
+        <Text style={{ color: suit.main, fontSize: 11 * size }}>{symbol}</Text>
+      </View>
+
+      {/* middle: pips for number cards and aces, a big letter for J / Q / K */}
+      <View style={{ position: 'absolute', left: areaX, top: areaY, width: areaW, height: areaH }}>
+        {isFace ? (
+          <View style={styles.royal}>
+            <Text style={[styles.royalLetter, { color: suit.main, fontSize: 26 * size }, textGlow(suit.main, 8)]}>
+              {card.rank}
+            </Text>
+            <Text style={{ color: suit.main, fontSize: 18 * size, ...textGlow(suit.main, 8) }}>{symbol}</Text>
+          </View>
+        ) : (
+          PIP_LAYOUT[card.rank].map(([x, y], i) => (
+            <Text
+              key={i}
+              style={[
+                styles.pip,
+                {
+                  width: fs * 1.4,
+                  height: fs * 1.4,
+                  lineHeight: fs * 1.4,
+                  fontSize: fs,
+                  color: suit.main,
+                  left: x * areaW - fs * 0.7,
+                  top: y * areaH - fs * 0.7,
+                },
+                textGlow(suit.main, 6),
+              ]}
+            >
+              {symbol}
+            </Text>
+          ))
+        )}
       </View>
     </View>
   );
 }
 
 export function CardBack({ size = 1, style }) {
+  const w = CARD_W * size;
+  const h = CARD_H * size;
+  const big = size >= 1; // the small card-count icons skip the fine detail
   return (
-    <View style={[styles.card, styles.back, sizeStyle(size), style]}>
-      <View style={styles.backInner}>
-        <Text style={[styles.backText, { fontSize: 14 * size }]}>502</Text>
-      </View>
+    <View style={[styles.card, styles.back, { width: w, height: h }, boxGlow(colors.cardBackLine, 4), style]}>
+      <View style={[styles.inner, { borderColor: colors.cardBackLine }]} />
+      {big && <Text style={[styles.backTab, { fontSize: 11 * size }]}>INSERT COIN</Text>}
+      <Text style={[styles.backText, { fontSize: 14 * size }, textGlow(colors.primary, 8)]}>502</Text>
     </View>
   );
 }
 
-// A card in the player's hand. `playable` lifts the card, `dim` greys it out,
-// `onPress` plays it.
+// A card in the player's hand. `playable` lifts the card and makes it glow,
+// `dim` greys it out, `onPress` plays it.
 export default function PlayingCard({ card, playable, dim, disabled, onPress }) {
   const lift = useSharedValue(0);
   const scale = useSharedValue(1);
 
   useEffect(() => {
-    lift.value = withSpring(playable ? -12 : 0, { damping: 12 });
+    lift.value = withTiming(playable ? -8 : 0, { duration: 180 });
   }, [playable, lift]);
 
   const animStyle = useAnimatedStyle(() => ({
@@ -64,58 +151,50 @@ export default function PlayingCard({ card, playable, dim, disabled, onPress }) 
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => {
-        scale.value = withTiming(0.92, { duration: 80 });
+        scale.value = withTiming(0.96, { duration: 80 });
       }}
       onPressOut={() => {
-        scale.value = withSpring(1);
+        scale.value = withTiming(1, { duration: 120 });
       }}
-      style={[animStyle, { opacity: dim ? 0.5 : 1 }]}
+      style={[animStyle, { opacity: dim ? 0.45 : 1 }]}
     >
-      <View style={playable ? styles.glow : null}>
-        <CardFace card={card} />
-      </View>
+      <CardFace card={card} highlight={playable} />
     </AnimatedPressable>
   );
 }
 
-const sizeStyle = (size) => ({ width: CARD_W * size, height: CARD_H * size });
-
 const styles = StyleSheet.create({
   card: {
+    borderRadius: radius.md,
+    borderWidth: 2,
+    overflow: 'visible',
+  },
+  inner: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+    right: 3,
+    bottom: 3,
+    borderWidth: 1,
     borderRadius: radius.sm,
-    overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
+    opacity: 0.35,
   },
-  face: {
-    backgroundColor: colors.cardFace,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  corner: { position: 'absolute', top: 4, left: 6, alignItems: 'center' },
-  cornerBottom: { top: undefined, left: undefined, bottom: 4, right: 6, transform: [{ rotate: '180deg' }] },
-  rank: { fontWeight: '800' },
-  cornerSuit: { marginTop: -3 },
-  bigSuit: { fontWeight: '600' },
+  corner: { position: 'absolute', alignItems: 'center', width: 16 },
+  rank: { fontFamily: fonts.pixel },
+  pip: { position: 'absolute', textAlign: 'center', includeFontPadding: false },
+  royal: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  royalLetter: { fontFamily: fonts.pixel },
   back: {
-    backgroundColor: colors.cardBack1,
-    padding: 5,
-  },
-  backInner: {
-    flex: 1,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.cardBack2,
+    backgroundColor: colors.cardBackBg,
+    borderColor: colors.cardBackLine,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: { color: '#fff', fontWeight: '900', letterSpacing: 1 },
-  glow: {
-    borderRadius: radius.sm + 2,
-    borderWidth: 2,
-    borderColor: colors.accent,
+  backTab: {
+    position: 'absolute',
+    top: 5,
+    fontFamily: fonts.body,
+    color: colors.textDim,
   },
+  backText: { fontFamily: fonts.pixel, color: colors.primary },
 });

@@ -1,6 +1,6 @@
 // OpponentSeat.js
-// Shows one computer opponent: avatar, name, number of cards and total score.
-// The seat pulses while it is that player's turn.
+// Shows one computer opponent as a small arcade "player card": name, number of
+// cards in hand and a score bar towards 502. It glows and pulses on that player's turn.
 
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -13,8 +13,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { TARGET_SCORE } from '../game/engine';
-import { colors, radius } from '../theme';
+import { boxGlow, colors, fonts, radius, textGlow } from '../theme';
 import { CardBack } from './PlayingCard';
+import ScoreBar from './ScoreBar';
 
 export default function OpponentSeat({ player, isTurn }) {
   const pulse = useSharedValue(1);
@@ -22,7 +23,7 @@ export default function OpponentSeat({ player, isTurn }) {
   useEffect(() => {
     if (isTurn) {
       pulse.value = withRepeat(
-        withSequence(withTiming(1.07, { duration: 450 }), withTiming(1, { duration: 450 })),
+        withSequence(withTiming(1.02, { duration: 900 }), withTiming(1, { duration: 900 })),
         -1,
         true
       );
@@ -40,55 +41,46 @@ export default function OpponentSeat({ player, isTurn }) {
       style={[
         styles.seat,
         isTurn && styles.active,
+        isTurn && boxGlow(colors.primary, 8),
         player.eliminated && styles.out,
         animStyle,
       ]}
     >
-      <View style={[styles.avatar, isTurn && { backgroundColor: colors.primary }]}>
-        <Text style={styles.avatarText}>{player.name.charAt(0)}</Text>
-      </View>
-      <Text style={styles.name} numberOfLines={1}>
-        {player.name}
+      <Text style={[styles.name, isTurn && { color: colors.primary }]} numberOfLines={1}>
+        {player.name.toUpperCase()}
       </Text>
       {player.eliminated ? (
-        <Text style={styles.outText}>OUT</Text>
+        <Text style={[styles.outText, textGlow(colors.danger, 6)]}>OUT</Text>
       ) : (
         <View style={styles.cardsRow}>
-          <CardBack size={0.32} />
-          <Text style={styles.count}>×{player.hand.length}</Text>
+          <CardBack size={0.34} />
+          <Text style={styles.count}>x{player.hand.length}</Text>
         </View>
       )}
-      <Text style={[styles.score, danger && { color: colors.danger }]}>{player.total} pts</Text>
+      <ScoreBar total={player.total} height={7} style={styles.bar} />
+      <Text style={[styles.score, danger && { color: colors.danger }]}>{player.total} PTS</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   seat: {
-    width: 88,
+    width: 92,
     alignItems: 'center',
     paddingVertical: 8,
+    paddingHorizontal: 8,
     marginHorizontal: 4,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgAlt,
     borderWidth: 2,
-    borderColor: 'transparent',
+    borderColor: colors.border,
   },
   active: { borderColor: colors.primary },
   out: { opacity: 0.4 },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surfaceLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  avatarText: { color: colors.text, fontWeight: '900', fontSize: 16 },
-  name: { color: colors.text, fontWeight: '700', fontSize: 12, maxWidth: 80 },
-  cardsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  count: { color: colors.text, fontWeight: '800', marginLeft: 4 },
-  outText: { color: colors.danger, fontWeight: '900', marginTop: 6 },
-  score: { color: colors.textDim, fontSize: 11, marginTop: 4, fontWeight: '600' },
+  name: { color: colors.text, fontFamily: fonts.pixel, fontSize: 8, maxWidth: 80 },
+  cardsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  count: { color: colors.text, fontFamily: fonts.body, fontSize: 22, marginLeft: 6 },
+  outText: { color: colors.danger, fontFamily: fonts.pixel, fontSize: 12, marginTop: 8, marginBottom: 4 },
+  bar: { alignSelf: 'stretch', marginTop: 4 },
+  score: { color: colors.textDim, fontFamily: fonts.body, fontSize: 16, marginTop: 2 },
 });

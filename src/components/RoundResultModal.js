@@ -4,10 +4,11 @@
 
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { TARGET_SCORE } from '../game/engine';
-import { colors, radius } from '../theme';
+import { colors, fonts, radius, textGlow } from '../theme';
 import GameButton from './GameButton';
+import NeonPanel from './NeonPanel';
 
 export default function RoundResultModal({
   state,
@@ -27,13 +28,13 @@ export default function RoundResultModal({
   let headColor = colors.text;
   if (gameOver) {
     const youWon = gameWinner.isHuman;
-    headline = youWon ? 'You win the game! 🏆' : `${gameWinner.name} wins the game`;
+    headline = youWon ? 'YOU WIN THE GAME!' : `${gameWinner.name.toUpperCase()} WINS THE GAME`;
     headColor = youWon ? colors.success : colors.danger;
   } else if (humanJustOut) {
-    headline = 'You have been eliminated';
+    headline = 'YOU ARE OUT';
     headColor = colors.danger;
   } else {
-    headline = roundWinner.isHuman ? 'You won the round!' : `${roundWinner.name} won the round`;
+    headline = roundWinner.isHuman ? 'YOU WON THE ROUND!' : `${roundWinner.name.toUpperCase()} WON THE ROUND`;
     headColor = roundWinner.isHuman ? colors.success : colors.text;
   }
 
@@ -46,60 +47,52 @@ export default function RoundResultModal({
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.backdrop}>
-        <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.box}>
-          <Text style={styles.round}>
-            {gameOver ? 'FINAL RESULTS' : `ROUND ${state.round} COMPLETE`}
-          </Text>
-          <Text style={[styles.headline, { color: headColor }]}>{headline}</Text>
+        <Animated.View entering={FadeIn.duration(250)} style={styles.box}>
+          <NeonPanel title={gameOver ? 'FINAL RESULTS' : `ROUND ${state.round} COMPLETE`} color={headColor === colors.text ? colors.primary : headColor}>
+            <Text style={[styles.headline, { color: headColor }, textGlow(headColor, 8)]}>{headline}</Text>
 
-          <View style={styles.headerRow}>
-            <Text style={[styles.cell, styles.nameCell, styles.headText]}>Player</Text>
-            <Text style={[styles.cell, styles.headText]}>Round</Text>
-            <Text style={[styles.cell, styles.headText]}>Total</Text>
-          </View>
-          <ScrollView style={{ maxHeight: 280 }}>
-            {rows.map((p, i) => (
-              <Animated.View
-                key={p.id}
-                entering={FadeInDown.delay(120 + i * 90)}
-                style={[styles.row, p.isHuman && styles.youRow]}
-              >
-                <Text style={[styles.cell, styles.nameCell, styles.text]} numberOfLines={1}>
-                  {p.id === state.roundWinner ? '⭐ ' : ''}
-                  {p.name}
-                  {p.isHuman ? ' (you)' : ''}
-                </Text>
-                <Text style={[styles.cell, styles.text]}>
-                  {p.lastRoundPoints === null ? '–' : `+${p.lastRoundPoints}`}
-                </Text>
-                <Text
-                  style={[
-                    styles.cell,
-                    styles.text,
-                    { fontWeight: '900' },
-                    p.eliminated && { color: colors.danger },
-                  ]}
+            <View style={styles.headerRow}>
+              <Text style={[styles.cell, styles.nameCell, styles.headText]}>PLAYER</Text>
+              <Text style={[styles.cell, styles.headText]}>ROUND</Text>
+              <Text style={[styles.cell, styles.headText]}>TOTAL</Text>
+            </View>
+            <ScrollView style={{ maxHeight: 260 }}>
+              {rows.map((p, i) => (
+                <Animated.View
+                  key={p.id}
+                  entering={FadeIn.delay(100 + i * 60).duration(250)}
+                  style={[styles.row, p.isHuman && styles.youRow]}
                 >
-                  {p.eliminated ? `${p.total} ✖` : p.total}
-                </Text>
-              </Animated.View>
-            ))}
-          </ScrollView>
-          <Text style={styles.note}>Reach {TARGET_SCORE} points and you are out.</Text>
+                  <Text style={[styles.cell, styles.nameCell, styles.text]} numberOfLines={1}>
+                    {p.id === state.roundWinner ? '* ' : ''}
+                    {p.name}
+                    {p.isHuman ? ' (you)' : ''}
+                  </Text>
+                  <Text style={[styles.cell, styles.text]}>
+                    {p.lastRoundPoints === null ? '-' : `+${p.lastRoundPoints}`}
+                  </Text>
+                  <Text style={[styles.cell, styles.text, styles.total, p.eliminated && { color: colors.danger }]}>
+                    {p.eliminated ? `${p.total} X` : p.total}
+                  </Text>
+                </Animated.View>
+              ))}
+            </ScrollView>
+            <Text style={styles.note}>Reach {TARGET_SCORE} points and you are out.</Text>
 
-          <View style={styles.buttons}>
-            {!gameOver && (
-              <GameButton
-                title={human.eliminated ? 'Watch next round' : 'Next round'}
-                onPress={onNextRound}
-                style={styles.btn}
-              />
-            )}
-            {(gameOver || human.eliminated) && (
-              <GameButton title="Play again" variant="accent" onPress={onPlayAgain} style={styles.btn} />
-            )}
-            <GameButton title="Main menu" variant="ghost" onPress={onHome} style={styles.btn} />
-          </View>
+            <View style={styles.buttons}>
+              {!gameOver && (
+                <GameButton
+                  title={human.eliminated ? 'WATCH NEXT ROUND' : 'NEXT ROUND'}
+                  onPress={onNextRound}
+                  style={styles.btn}
+                />
+              )}
+              {(gameOver || human.eliminated) && (
+                <GameButton title="PLAY AGAIN" variant="accent" onPress={onPlayAgain} style={styles.btn} />
+              )}
+              <GameButton title="MAIN MENU" variant="ghost" onPress={onHome} style={styles.btn} />
+            </View>
+          </NeonPanel>
         </Animated.View>
       </View>
     </Modal>
@@ -109,37 +102,32 @@ export default function RoundResultModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5,8,18,0.8)',
+    backgroundColor: 'rgba(3,5,14,0.85)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
   },
-  box: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: colors.bgAlt,
-    borderRadius: radius.lg,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  round: { color: colors.accent, fontWeight: '900', letterSpacing: 2, fontSize: 12, textAlign: 'center' },
-  headline: { fontSize: 22, fontWeight: '900', textAlign: 'center', marginVertical: 10 },
-  headerRow: { flexDirection: 'row', paddingHorizontal: 10, marginTop: 6, marginBottom: 4 },
-  headText: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  box: { width: '100%', maxWidth: 420 },
+  headline: { fontFamily: fonts.pixel, fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 12 },
+  headerRow: { flexDirection: 'row', paddingHorizontal: 10, marginBottom: 6 },
+  headText: { color: colors.textDim, fontFamily: fonts.pixel, fontSize: 8 },
   row: {
     flexDirection: 'row',
-    paddingVertical: 10,
+    alignItems: 'center',
+    paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: radius.sm,
     backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     marginBottom: 6,
   },
-  youRow: { borderWidth: 1.5, borderColor: colors.primary },
+  youRow: { borderColor: colors.primary },
   cell: { flex: 1, textAlign: 'right' },
   nameCell: { flex: 2, textAlign: 'left' },
-  text: { color: colors.text, fontSize: 15 },
-  note: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginTop: 6 },
-  buttons: { marginTop: 14 },
+  text: { color: colors.text, fontFamily: fonts.body, fontSize: 22 },
+  total: { color: colors.primary },
+  note: { color: colors.textDim, fontFamily: fonts.body, fontSize: 18, textAlign: 'center', marginTop: 6 },
+  buttons: { marginTop: 12 },
   btn: { marginTop: 8 },
 });
