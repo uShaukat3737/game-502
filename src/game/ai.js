@@ -14,6 +14,10 @@ export function bestSuitFor(hand) {
   return SUITS.reduce((best, s) => (counts[s] > counts[best] ? s : best), 'S');
 }
 
+// How often (0 to 1) a bot ignores its strategy and plays a random legal card instead.
+// This makes the bots beatable like a real opponent. Use 0 for the strongest bots.
+export const AI_MISTAKE_CHANCE = 0.5;
+
 // Returns { type: 'play', cardId, suit } or { type: 'draw' }.
 export function chooseAiMove(state, playerIdx) {
   const hand = state.players[playerIdx].hand;
@@ -30,6 +34,13 @@ export function chooseAiMove(state, playerIdx) {
   // The 7♥ wins the round instantly, so play it.
   const seven = options.find(isSevenOfHearts);
   if (seven) return { type: 'play', cardId: seven.id };
+
+  // Sometimes make a "mistake": play any legal card, not the smartest one.
+  if (Math.random() < AI_MISTAKE_CHANCE) {
+    const pick = options[Math.floor(Math.random() * options.length)];
+    const rest = hand.filter((c) => c.id !== pick.id);
+    return { type: 'play', cardId: pick.id, suit: isJack(pick) ? bestSuitFor(rest.length ? rest : hand) : undefined };
+  }
 
   // Prefer normal cards, getting rid of the most expensive ones first.
   // Jacks are kept as a last resort because they are so flexible.

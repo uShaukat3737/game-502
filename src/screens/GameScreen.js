@@ -41,6 +41,8 @@ import { boxGlow, colors, fonts, radius, suitColors, textGlow } from '../theme';
 const AI_NAMES = ['Nova', 'Blaze', 'Echo', 'Rook', 'Zara'];
 const AI_DELAY = 900; // ms the computer "thinks" before moving
 const HUMAN = 0; // the human is always player 0
+const POPUP_MS = 1600; // how long a "+2" popup stays on a bot's seat
+const LOG_LINES = 3; // how many recent moves are listed on the table
 
 // Sort your hand by suit, then rank, so it's easier to read.
 const sortHand = (hand) =>
@@ -93,6 +95,7 @@ export default function GameScreen({ navigation, route }) {
   const [game, setGame] = useState(() => createGame(playerDefs));
   const [jackToPlay, setJackToPlay] = useState(null); // card id waiting for a suit choice
   const savedRef = useRef(false); // makes sure each game is saved only once
+  const [seatPopup, setSeatPopup] = useState(null); // { playerId, text, danger } shown briefly on a bot's seat
 
   const me = game.players[HUMAN];
   const top = topCard(game);
@@ -133,9 +136,27 @@ export default function GameScreen({ navigation, route }) {
     else if (someoneDrew) moveSound = 'cardDraw';
     if (moveSound) playSound(moveSound);
 
+    // Show what a computer player just took: cards drawn (a penalty shows in red) or a skip.
+    const actor = prev.current;
+    if (!cardWasPlayed && actor !== HUMAN) {
+      const gained = game.players[actor].hand.length - prev.players[actor].hand.length;
+      if (gained > 0) {
+        setSeatPopup({ playerId: actor, text: `+${gained}`, danger: gained > 1 });
+      } else if (prev.pending && prev.pending.type === 'skip') {
+        setSeatPopup({ playerId: actor, text: 'SKIP', danger: true });
+      }
+    }
+
     // Round or game just ended: play the jingle a moment after the card sound.
     if (game.phase !== 'playing') playSound(resultSoundName(game), moveSound ? 450 : 0);
   }, [game]);
+
+  // The seat popup disappears by itself after a moment.
+  useEffect(() => {
+    if (!seatPopup) return undefined;
+    const timer = setTimeout(() => setSeatPopup(null), POPUP_MS);
+    return () => clearTimeout(timer);
+  }, [seatPopup]);
 
   // ---- Save to history when the game ends (or when you are knocked out) ----
   useEffect(() => {
@@ -251,7 +272,12 @@ export default function GameScreen({ navigation, route }) {
           style={{ flexGrow: 0 }}
         >
           {opponentsList.map((p) => (
-            <OpponentSeat key={p.id} player={p} isTurn={game.phase === 'playing' && game.current === p.id} />
+            <OpponentSeat
+              key={p.id}
+              player={p}
+              isTurn={game.phase === 'playing' && game.current === p.id}
+              popup={seatPopup && seatPopup.playerId === p.id ? seatPopup : null}
+            />
           ))}
         </ScrollView>
 
@@ -291,9 +317,14 @@ export default function GameScreen({ navigation, route }) {
             </Animated.View>
           )}
 
-          <Text style={styles.lastAction} numberOfLines={2}>
-            {game.lastAction}
-          </Text>
+          {/* The most recent moves, newest first. Older lines are dimmer. */}
+          <View style={styles.log}>
+            {game.log.slice(0, LOG_LINES).map((line, i) => (
+              <Text key={`${game.log.length}-${i}`} style={[styles.logLine, i === 0 && styles.logNewest]} numberOfLines={1}>
+                {line}
+              </Text>
+            ))}
+          </View>
         </View>
 
         {/* Your area */}
@@ -407,7 +438,9 @@ const styles = StyleSheet.create({
     borderColor: colors.danger,
   },
   pendingText: { color: colors.danger, fontFamily: fonts.body, fontSize: 20 },
-  lastAction: { color: colors.text, fontFamily: fonts.body, marginTop: 10, textAlign: 'center', fontSize: 20, opacity: 0.9 },
+  log: { marginTop: 10, alignItems: 'center', alignSelf: 'stretch' },
+  logLine: { color: colors.textDim, fontFamily: fonts.body, fontSize: 18, opacity: 0.6 },
+  logNewest: { color: colors.text, fontSize: 20, opacity: 1 },
   myArea: {
     backgroundColor: colors.bgAlt,
     borderTopLeftRadius: radius.lg,

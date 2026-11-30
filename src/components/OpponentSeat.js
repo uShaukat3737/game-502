@@ -5,6 +5,8 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  FadeIn,
+  FadeOut,
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
@@ -17,7 +19,9 @@ import { boxGlow, colors, fonts, radius, textGlow } from '../theme';
 import { CardBack } from './PlayingCard';
 import ScoreBar from './ScoreBar';
 
-export default function OpponentSeat({ player, isTurn }) {
+// `popup` is an optional { text, danger } shown over the seat for a moment,
+// e.g. "+2" when this player has just drawn two cards, or "SKIP".
+export default function OpponentSeat({ player, isTurn, popup }) {
   const pulse = useSharedValue(1);
 
   useEffect(() => {
@@ -59,6 +63,16 @@ export default function OpponentSeat({ player, isTurn }) {
       )}
       <ScoreBar total={player.total} height={7} style={styles.bar} />
       <Text style={[styles.score, danger && { color: colors.danger }]}>{player.total} PTS</Text>
+
+      {popup && (
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          exiting={FadeOut.duration(300)}
+          style={[styles.popup, { borderColor: popup.danger ? colors.danger : colors.primary }]}
+        >
+          <Text style={[styles.popupText, { color: popup.danger ? colors.danger : colors.primary }]}>{popup.text}</Text>
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
@@ -83,4 +97,13 @@ const styles = StyleSheet.create({
   outText: { color: colors.danger, fontFamily: fonts.pixel, fontSize: 12, marginTop: 8, marginBottom: 4 },
   bar: { alignSelf: 'stretch', marginTop: 4 },
   score: { color: colors.textDim, fontFamily: fonts.body, fontSize: 16, marginTop: 2 },
+  popup: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    backgroundColor: 'rgba(7,11,26,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popupText: { fontFamily: fonts.pixel, fontSize: 16 },
 });
